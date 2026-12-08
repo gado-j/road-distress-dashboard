@@ -17,7 +17,6 @@ from test_model_connection import request_analysis_bytes
 MODEL_NAME = 'YOLO11s Pavement'
 ENGINE = 'http-yolo-v2'
 OLDER_ENGINE = 'http-auto-v1'
-YOLO_NAMES = ('Crack', 'Pothole', 'Patched crack', 'Patched pothole', 'Clay-patched crack', 'Manhole')
 _lock = threading.RLock()
 _executor = None
 _active = {}
@@ -76,15 +75,18 @@ def normalize_result(response, record):
         raise ValueError('Model output dimensions do not match original')
     if (response.get('input_size'), response.get('confidence_threshold'), response.get('nms_iou_threshold')) != (960, 0.10, 0.50):
         raise ValueError('Unexpected inference settings')
-    detections, classes = response.get('detections'), response.get('classes')
-    if not isinstance(detections, list) or not isinstance(classes, list):
+    detections, classes, class_names = response.get('detections'), response.get('classes'), response.get('class_names')
+    if (not isinstance(detections, list) or not isinstance(classes, list)
+            or not isinstance(class_names, list) or not class_names or len(class_names) > 1000
+            or any(not isinstance(name, str) or not name.strip() or len(name) > 120 for name in class_names)
+            or len(set(class_names)) != len(class_names)):
         raise ValueError('Invalid detections')
     counts = {}
     for item in detections:
         if not isinstance(item, dict):
             raise ValueError('Invalid detection')
         key, confidence, box = item.get('class_id'), item.get('confidence'), item.get('xyxy')
-        if type(key) is not int or key not in range(len(YOLO_NAMES)) or item.get('label') != YOLO_NAMES[key]:
+        if type(key) is not int or key not in range(len(class_names)) or item.get('label') != class_names[key]:
             raise ValueError('Unexpected detection class')
         if type(confidence) not in (int, float) or not math.isfinite(confidence) or not 0 <= confidence <= 1:
             raise ValueError('Invalid confidence')
@@ -97,8 +99,8 @@ def normalize_result(response, record):
         if not isinstance(item, dict):
             raise ValueError('Invalid class summary')
         key = item.get('class_id')
-        if (type(key) is not int or key not in range(len(YOLO_NAMES)) or key in reported
-                or item.get('label') != YOLO_NAMES[key] or type(item.get('detection_count')) is not int
+        if (type(key) is not int or key not in range(len(class_names)) or key in reported
+                or item.get('label') != class_names[key] or type(item.get('detection_count')) is not int
                 or item['detection_count'] <= 0):
             raise ValueError('Invalid class summary')
         reported[key] = item['detection_count']
@@ -111,7 +113,7 @@ def normalize_result(response, record):
     if type(seconds) not in (int,float) or not math.isfinite(seconds) or seconds < 0:
         raise ValueError('Prediction timing missing')
     return {'model_name': MODEL_NAME, 'model_version': version, 'task_type': 'detection',
-            'classes': classes, 'detections': detections, 'width': width, 'height': height,
+            'class_names': class_names, 'classes': classes, 'detections': detections, 'width': width, 'height': height,
             'prediction_seconds': seconds, 'device': response.get('device','unknown'),
             'input_size': 960, 'confidence_threshold': 0.10,
             'nms_iou_threshold': 0.50, 'artifacts_available': False}
@@ -135,11 +137,11 @@ def _process(record, run_id):
             'model_version':result['model_version'],'raw_output':result,'error_message':None}).eq('id',run_id).execute()
     except Exception as exc:
         if isinstance(exc, httpx.RequestError):
-            message = 'Model API unavailable or timed out. Start the model server on port 8020, then retry.'
+            message = 'Model API unavailable or timed out. Check model availability on the Upload page, then retry.'
         elif isinstance(exc, (OverflowError,)) or isinstance(exc,httpx.HTTPStatusError) and exc.response.status_code == 413:
             message = 'Original saved, but analysis requires at most 4 million pixels and 20 MB. Use a smaller image copy.'
         elif isinstance(exc, ValueError):
-            message = 'Unexpected YOLO model response. Start the YOLO API on port 8020 with the matching checkpoint, then retry.'
+            message = 'Unexpected YOLO model response. Check the deployed model and checkpoint, then retry.'
         else:
             message = 'Analysis could not complete. Original image is safe. Check both servers and retry.'
         log.warning('Analysis run %s failed (%s)', run_id, type(exc).__name__)

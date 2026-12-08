@@ -17,7 +17,9 @@ No database migration is needed: the existing `analysis_runs.task_type='detectio
 
 ## Interpretation
 
-The current YOLO class 0 is **Crack**. The older SegFormer class 0 was **Background**; the dashboard handles them by model label, so Crack is never discarded. YOLO has no longitudinal/transverse or severity classes. Its detection confidence is not distress severity or road risk. The supplied experimental inverse-box score is not PCI and is not used in the dashboard. An empty result does not confirm healthy pavement. All predictions await expert review.
+The current YOLO class 0 is **Crack**. The older SegFormer class 0 was **Background**; the dashboard handles them by model label, so Crack is never discarded. The model API reads the ordered class map from its loaded checkpoint and saves that map with each new analysis. The cracking chart uses saved model labels, not a fixed TxDOT list. The current YOLO checkpoint has no longitudinal/transverse or severity classes. Its detection confidence is not distress severity or road risk. The supplied experimental inverse-box score is not PCI and is not used in the dashboard. An empty result does not confirm healthy pavement. All predictions await expert review.
+
+The Reports page can download a comparison CSV or JSON for a chosen completion-date period. Each image contributes its latest completed detection run in the period, including a zero-detection row when appropriate. The export identifies the original by filename and SHA-256 and the model by checkpoint SHA-256; it includes inference settings, box coordinates in original-image pixels, and full-precision confidence. Match these fields against the direct model run before claiming identical results.
 
 The four reported validation metrics in the supplied package have not been independently reproduced: precision 58.32%, recall 72.67%, mAP@50 63.45%, mAP@50:95 50.21%. The original validation images, labels, and full evaluation run are absent from the ZIP.
 

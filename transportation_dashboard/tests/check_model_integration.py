@@ -85,7 +85,7 @@ try:
         with patch.object(jobs,'request_analysis_bytes',side_effect=httpx.ConnectError('simulated offline')):
             saved,record=upload(api,sample(),'auto-analysis-retry.jpg')
             failed=wait_run(saved['analysis_run_id'],'failed')
-            assert '8020' in failed['error_message']
+            assert 'Model API unavailable' in failed['error_message']
             assert storage.media_record(record['id'])['upload_status']=='ready'
         # Ensure previous callback has released this image before retrying.
         deadline=time.monotonic()+5

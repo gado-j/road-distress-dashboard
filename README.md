@@ -4,11 +4,14 @@ A local FastAPI application for uploading road images, detecting pavement distre
 
 Already configured? Use the [short daily run guide](QUICK_START.md).
 
+The upload page now checks model readiness before upload. For a restricted hosted demonstration, see the [deployment plan](DEPLOYMENT.md); local development remains the default.
+
 ## Current workflow
 
 Upload an image → save its original in private Supabase Storage → create a queued analysis run → send the image to the local YOLO API → save bounding boxes, labels and confidence in Supabase Postgres → show the result in Recent inspections, image details and charts. Failed analysis retains the original and can be retried. Older SegFormer results remain readable; reanalysis creates a new YOLO run.
 
 The **Reports** page filters completed analyses by completion date in Central Time. It opens a printable report with each image's latest saved result, original, and annotated model output. Use the browser's **Save as PDF** print destination to export it.
+The same date controls offer detection comparison downloads in CSV and JSON. They include the latest completed detection run per image, original filename and SHA-256, checkpoint SHA-256, inference settings, and one row per detection with confidence and original-image `xyxy` coordinates. An image with zero detections still has one row with `detection_count=0`. The export is for matching the dashboard against a direct model run; it is not an accuracy score.
 
 Features include searchable inspections, original-image previews, a saved detection-box preview, upload counts by month/quarter/year, and a cracking-label donut with Central Time filters. Upload accepts multiple direct images or a ZIP archive; non-image and invalid entries are skipped, while valid images follow the usual analysis pipeline. The donut keeps TxDOT's four flexible-pavement patterns distinct from broader model labels such as **Crack** and **Linear crack**.
 
@@ -96,7 +99,7 @@ YOLO uses a 960-pixel inference size, confidence threshold 0.10 and NMS IoU 0.50
 | 4 | Clay-patched crack |
 | 5 | Manhole |
 
-**Crack** has no longitudinal/transverse direction or severity. Bounding-box confidence is not road risk or crack severity. A completed run with zero detections does not establish healthy pavement. The supplied experimental inverse-box score is **not a validated PCI score** and is not used as road condition in the dashboard. Expert review and authenticated public hosting remain future work.
+The current checkpoint's **Crack** class has no longitudinal/transverse direction or severity. The model service reads class names from the loaded checkpoint and saves the class map with each new run; the cracking chart displays those saved labels rather than a fixed TxDOT list. Older saved runs without a full class map can still contribute their recorded labels. Bounding-box confidence is not road risk or crack severity. A completed run with zero detections does not establish healthy pavement. The supplied experimental inverse-box score is **not a validated PCI score** and is not used as road condition in the dashboard. Expert review and authenticated public hosting remain future work.
 
 The team reported validation precision **58.32%**, recall **72.67%**, mAP@50 **63.45%**, and mAP@50:95 **50.21%**. These are reported values from the supplied package; the ZIP lacks the full evaluation data and script needed to reproduce them independently. See [model notes](YOLO11s_Pavement/README.md).
 

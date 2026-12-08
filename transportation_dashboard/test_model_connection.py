@@ -1,12 +1,15 @@
 from pathlib import Path
 import json
+import os
 
 import httpx
+
+MODEL_API_URL = os.environ.get('MODEL_API_URL', 'http://127.0.0.1:8020').rstrip('/')
 
 def request_analysis_bytes(image_bytes, filename="image"):
     """Send image bytes to the model API."""
     response = httpx.post(
-        "http://127.0.0.1:8020/analyze",
+        f"{MODEL_API_URL}/analyze",
         files={
             "file": (
                 filename,

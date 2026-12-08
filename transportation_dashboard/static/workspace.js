@@ -42,8 +42,13 @@ function imageReference(asset) {
 }
 const thumb = a => `<img class="thumb" src="${escapeHtml(a.url)}" alt="" loading="lazy">`;
 function pageName(){const p=location.hash.slice(1);return ['overview','inspections','upload','reports'].includes(p)?p:'overview';}
-function navigate(){const page=pageName();document.querySelectorAll('.page').forEach(el=>el.hidden=el.id!==`${page}Page`);document.querySelectorAll('nav [data-page]').forEach(el=>{const active=el.dataset.page===page;el.classList.toggle('active',active);if(active)el.setAttribute('aria-current','page');else el.removeAttribute('aria-current');});$('#breadcrumbPage').textContent={overview:'Overview',inspections:'Inspections',upload:'Upload images',reports:'Reports'}[page];document.title=`${$('#breadcrumbPage').textContent} · Road distress dashboard`;window.scrollTo(0,0);if(page==='overview'&&loaded){renderUploadChart(assets);renderCrackingChart(assets);}}
+function navigate(){const page=pageName();document.querySelectorAll('.page').forEach(el=>el.hidden=el.id!==`${page}Page`);document.querySelectorAll('nav [data-page]').forEach(el=>{const active=el.dataset.page===page;el.classList.toggle('active',active);if(active)el.setAttribute('aria-current','page');else el.removeAttribute('aria-current');});$('#breadcrumbPage').textContent={overview:'Overview',inspections:'Inspections',upload:'Upload images',reports:'Reports'}[page];document.title=`${$('#breadcrumbPage').textContent} · Road distress dashboard`;window.scrollTo(0,0);if(page==='overview'&&loaded){renderUploadChart(assets);renderCrackingChart(assets);}if(page==='upload')checkModelHealth();}
 window.addEventListener('hashchange',navigate);navigate();
+async function checkModelHealth(){
+ const indicator=$('#modelHealth');if(!indicator)return;
+ try{const response=await fetch('/api/model-health',{cache:'no-store'});const result=await response.json();if(!response.ok)throw new Error(result.detail||'Model service unavailable.');indicator.textContent=`Model ready · ${result.model_name}. Uploads will be analyzed automatically.`;indicator.classList.remove('unavailable');}
+ catch(_){indicator.textContent='Model unavailable. You can still save images and retry analysis from Inspections when it returns.';indicator.classList.add('unavailable');}
+}
 function centralDate(date){
  const parts=Object.fromEntries(new Intl.DateTimeFormat('en-US',{timeZone:'America/Chicago',year:'numeric',month:'2-digit',day:'2-digit'}).formatToParts(date).map(p=>[p.type,p.value]));
  return `${parts.year}-${parts.month}-${parts.day}`;
@@ -58,6 +63,14 @@ $('#reportForm').addEventListener('submit',event=>{
  status.textContent='Opening the printable report in a new tab…';
  window.open(url,'_blank','noopener');
 });
+for(const [button, format] of [['#exportComparisonCsv','csv'],['#exportComparisonJson','json']]){
+ $(button).addEventListener('click',()=>{
+  const start=$('#reportFrom').value,end=$('#reportTo').value,status=$('#reportStatus');
+  if(!start||!end||end<start){status.textContent='Choose a valid start and end date.';return;}
+  status.textContent=`Downloading saved detections as ${format.toUpperCase()}…`;
+  window.location.assign(`/api/reports/comparison?from_date=${encodeURIComponent(start)}&to_date=${encodeURIComponent(end)}&format=${format}`);
+ });
+}
 function error(message){$('#pageError').hidden=!message;$('#pageError').textContent=message||'';}
 async function refresh() {
   // Prevent two requests from running at the same time.
@@ -321,9 +334,10 @@ $('#uploadButton').addEventListener('click',()=>{
  xhr.onerror=()=>{$('#uploadStatus').textContent='Connection interrupted. Check Inspections before retrying; some files may have been saved.';$('#uploadStatus').classList.add('error');finish();};xhr.ontimeout=()=>{$('#uploadStatus').textContent='The upload took too long. Check Inspections before retrying; some files may have been saved.';$('#uploadStatus').classList.add('error');finish();};xhr.send(data);
 });
 // Poll quickly while work is queued/processing, preserving images, zoom and filters.
-let lastPoll=0;
+let lastPoll=0, lastModelHealthCheck=0;
 setInterval(()=>{
  if(document.hidden||uploading)return;
+ if(pageName()==='upload'&&Date.now()-lastModelHealthCheck>30000){lastModelHealthCheck=Date.now();checkModelHealth();}
  const pending=assets.some(a=>['queued','processing'].includes(a.analysis_status));
  const interval=pending?2000:30000;
  if(Date.now()-lastPoll>=interval){lastPoll=Date.now();refresh();}

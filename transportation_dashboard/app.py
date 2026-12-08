@@ -8,6 +8,11 @@ import re
 import io
 import warnings
 import zipfile
+import base64
+import binascii
+import os
+import secrets
+from urllib.parse import urlsplit
 from uuid import UUID
 
 from PIL import Image, ImageDraw, UnidentifiedImageError
@@ -38,17 +43,40 @@ app.mount("/static", StaticFiles(directory=BASE_DIR / "static"), name="static")
 
 @app.middleware("http")
 async def local_development_only(request: Request, call_next):
-    # Privileged backend credentials must not power unauthenticated network APIs.
-    # This interim integration is loopback-only until team auth is implemented.
+    # Local development stays loopback-only. An explicit public origin and shared
+    # credentials are required before the dashboard accepts network requests.
     host = request.url.hostname
     origin = request.headers.get("origin")
-    if host not in {"127.0.0.1", "localhost", "::1", "testserver"} or (request.client and request.client.host not in {"127.0.0.1", "::1", "testclient"}):
-        return JSONResponse({"detail": "Local development only; team authentication is not configured."}, status_code=403)
-    if origin and origin != f"{request.url.scheme}://{request.url.netloc}":
+    local = host in {"127.0.0.1", "localhost", "::1", "testserver"} and request.client and request.client.host in {"127.0.0.1", "::1", "testclient"}
+    public_origin = os.environ.get('APP_PUBLIC_ORIGIN', '').rstrip('/')
+    expected_host = urlsplit(public_origin).hostname if public_origin.startswith('https://') else None
+    if not local:
+        if not expected_host or host != expected_host:
+            return JSONResponse({"detail": "Public access is not configured for this host."}, status_code=403)
+        username = os.environ.get('APP_BASIC_AUTH_USER', '')
+        password = os.environ.get('APP_BASIC_AUTH_PASSWORD', '')
+        if not username or not password:
+            return JSONResponse({"detail": "Dashboard access credentials are not configured."}, status_code=503)
+        if request.url.path != '/health/live':
+            header = request.headers.get('authorization', '')
+            try:
+                scheme, token = header.split(' ', 1)
+                supplied_user, supplied_password = base64.b64decode(token, validate=True).decode('utf-8').split(':', 1)
+                valid = scheme.lower() == 'basic' and secrets.compare_digest(supplied_user, username) and secrets.compare_digest(supplied_password, password)
+            except (ValueError, UnicodeError, binascii.Error):
+                valid = False
+            if not valid:
+                return JSONResponse({"detail": "Authentication required."}, status_code=401, headers={'WWW-Authenticate': 'Basic realm="Road distress dashboard"'})
+    expected_origin = f"{request.url.scheme}://{request.url.netloc}" if local else public_origin
+    if origin and origin != expected_origin:
         return JSONResponse({"detail": "Cross-origin requests are not allowed."}, status_code=403)
     response = await call_next(request)
     response.headers["Cache-Control"] = "no-store"
     return response
+
+@app.get('/health/live', include_in_schema=False)
+def live():
+    return {'status': 'ok'}
 
 class PredictionRequest(BaseModel):
     vehicle_id: str = Field(examples=["V-204"])
@@ -124,6 +152,21 @@ def health():
     except Exception:
         raise HTTPException(503, "Supabase is unavailable or its tables/private buckets are not configured.")
 
+@app.get('/api/model-health')
+def model_health():
+    """Expose readiness without disclosing the model service's internal address."""
+    import httpx
+    from test_model_connection import MODEL_API_URL
+    try:
+        response = httpx.get(f'{MODEL_API_URL}/health', timeout=3.0)
+        response.raise_for_status()
+        payload = response.json()
+        if payload.get('status') != 'ready' or payload.get('task_type') != 'detection':
+            raise ValueError('Unexpected model health response')
+        return {'status': 'ready', 'model_name': payload.get('model_name', 'YOLO11s Pavement')}
+    except (httpx.HTTPError, ValueError):
+        return JSONResponse({'status': 'unavailable', 'detail': 'Model service is unavailable. Saved images can be retried later.'}, status_code=503)
+
 @app.get("/api/assets")
 def assets():
     try:
@@ -144,6 +187,26 @@ def analysis_report(from_date: date, to_date: date):
         raise HTTPException(422, str(exc))
     except Exception:
         raise HTTPException(503, 'Could not generate the analysis report from saved records.')
+
+
+@app.get('/api/reports/comparison')
+def comparison_report(from_date: date, to_date: date, format: Literal['csv', 'json'] = 'csv'):
+    """Export latest saved detection per image for direct-run comparison."""
+    import comparison_export
+    try:
+        rows = comparison_export.rows(from_date, to_date)
+    except ValueError as exc:
+        raise HTTPException(422, str(exc))
+    except Exception:
+        raise HTTPException(503, 'Could not export saved detection results.')
+    stem = f'detection-comparison-{from_date.isoformat()}-to-{to_date.isoformat()}'
+    if format == 'json':
+        return JSONResponse({'from_date': from_date.isoformat(), 'to_date': to_date.isoformat(),
+                             'date_basis': 'analysis completion in America/Chicago',
+                             'rows': rows},
+                            headers={'Content-Disposition': f'attachment; filename="{stem}.json"'})
+    return Response(comparison_export.csv_text(rows), media_type='text/csv; charset=utf-8',
+                    headers={'Content-Disposition': f'attachment; filename="{stem}.csv"'})
 
 @app.post("/api/upload-images")
 async def upload_images(files: list[UploadFile] = File(...)):

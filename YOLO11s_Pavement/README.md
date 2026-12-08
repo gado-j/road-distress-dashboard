@@ -17,7 +17,7 @@ Use `requirements.txt` if the macOS-tested lockfile has incompatible wheels on a
 
 The API accepts a JPEG, PNG, or WebP image at `POST /analyze` and returns class labels, bounding boxes in original-image pixels, per-box confidence, checkpoint SHA-256, image dimensions, timing, and inference settings. It uses confidence 0.10, NMS IoU 0.50, and input size 960. Uploaded images must be at most 20 MiB and 4 million pixels.
 
-Checkpoint labels verified locally: `Crack`, `Pothole`, `Patched crack`, `Patched pothole`, `Clay-patched crack`, `Manhole`. Class ID 0 is **Crack**. No class distinguishes longitudinal from transverse cracking or gives severity. The checkpoint must have exactly this class mapping; the service refuses to start otherwise.
+Current checkpoint labels verified locally: `Crack`, `Pothole`, `Patched crack`, `Patched pothole`, `Clay-patched crack`, `Manhole`. Class ID 0 is **Crack**. No current class distinguishes longitudinal from transverse cracking or gives severity. The service reads its ordered class names from the loaded checkpoint, requires a detection model with valid unique labels, and includes the full class map in each response. A replacement checkpoint may change the class mapping; compare its SHA-256, classes, settings, and predictions with the direct run before using it for research results.
 
 The original supplied ZIP also contains an experimental inverse bounding-box coverage index. It is **not a validated pavement condition index (PCI)** and the dashboard does not report it as road condition.
 
