@@ -2,6 +2,14 @@
 
 The application is currently run locally. Do not expose either service by changing the local `127.0.0.1` startup commands to `0.0.0.0` on a personal computer. The dashboard holds a Supabase backend secret, and the model endpoint does not have its own login.
 
+## Render Free feasibility check (December 8, 2026)
+
+Render's free web service has 512 MB RAM and sleeps after 15 minutes without incoming traffic. A free web service cannot receive private-network traffic, so it cannot serve as the private YOLO API in the two-service layout below. In a local macOS process using the supplied `best.pt`, the YOLO model peaked at approximately **573 MB** after one 960-pixel inference (and about 276 MB just after loading). Separate 640- and 512-pixel trials peaked at about 488 MB and 471 MB. Those are local measurements rather than Linux hosting benchmarks, but the 960-pixel result exceeds Render Free's entire memory allowance before including the dashboard. Lowering the input size would change the model's inference setting and would not represent the team's reported 960-pixel configuration.
+
+The 18 MB checkpoint is excluded from GitHub. It also needs a private delivery path at deployment; putting `best.pt` in the public repository is not an acceptable shortcut. Supabase Free currently includes 1 GB of Storage, so a separate private model bucket is one possible delivery path, subject to the team's permission to store that checkpoint there.
+
+**Conclusion:** a free Render dashboard could display existing saved results, but the current full 960-pixel upload-and-analyze workflow should not be presented as ready for Render Free. Use a host with enough memory for the model, or treat a free Render page as an explicitly read-only demonstration until another private model service is available. Verify memory on the final Linux host before announcing a live link.
+
 ## Intended service layout
 
 1. Deploy `YOLO11s_Pavement` as a **private** Python service. Install its `requirements.txt`, provision the team's compatible `weights/best.pt` through a private artifact source, and start `uvicorn api:app --host 0.0.0.0 --port $PORT`. Check `/health` after startup. The checkpoint is excluded from Git and must not be committed to make deployment work.
