@@ -79,7 +79,10 @@ async def analyze(file: UploadFile = File(...)):
         raise HTTPException(422, 'Invalid image')
     import numpy as np
     start = perf_counter()
-    result = model.predict(source=np.asarray(image), conf=0.10, iou=0.50,
+    # Ultralytics treats NumPy image inputs as BGR. Pillow supplies RGB, so
+    # swap channels to match its file-path inference and the validation run.
+    bgr_image = np.asarray(image)[:, :, ::-1].copy()
+    result = model.predict(source=bgr_image, conf=0.10, iou=0.50,
                            imgsz=960, device='cpu', verbose=False)[0]
     seconds = perf_counter() - start
     detections = []

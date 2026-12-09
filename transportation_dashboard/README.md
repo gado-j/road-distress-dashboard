@@ -13,4 +13,8 @@ successful run; results require expert review.
 - [Automatic model integration](MODEL_INTEGRATION.md)
 
 Backend credentials belong only in an ignored `.env.local`. Run locally on
-127.0.0.1 with one Uvicorn worker. Authentication and public hosting are future work.
+127.0.0.1 with one Uvicorn worker. Supabase email/password login is available
+with `APP_AUTH_ENABLED=1` and is mandatory when `APP_PUBLIC_ORIGIN` is set.
+Add `SUPABASE_PUBLISHABLE_KEY` to `.env.local`, create users in Supabase
+Authentication → Users, and disable public sign-up. All signed-in users currently
+share the same inspection workspace; per-user data ownership is not implemented.

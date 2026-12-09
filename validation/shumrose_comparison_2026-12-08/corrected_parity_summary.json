@@ -1,0 +1,99 @@
+{
+  "checkpoint_sha256": "efda0d81015e9e0a07bce7924fa6c30e5f95b66880ba2da582800823f25304d5",
+  "dashboard_ultralytics": "8.4.209",
+  "shumrose_ultralytics": "8.4.202",
+  "confidence_tolerance": 3e-06,
+  "coordinate_tolerance_pixels": 0.001,
+  "images": [
+    {
+      "image": "sample_01_PaveTrack_US.png",
+      "dashboard_corrected_count": 4,
+      "shumrose_count": 4,
+      "boxes_match_with_tolerance": true
+    },
+    {
+      "image": "sample_02_PaveTrack_US.png",
+      "dashboard_corrected_count": 4,
+      "shumrose_count": 4,
+      "boxes_match_with_tolerance": true
+    },
+    {
+      "image": "sample_03_PaveTrack_US.png",
+      "dashboard_corrected_count": 1,
+      "shumrose_count": 1,
+      "boxes_match_with_tolerance": true
+    },
+    {
+      "image": "sample_04_PaveTrack_US.png",
+      "dashboard_corrected_count": 6,
+      "shumrose_count": 6,
+      "boxes_match_with_tolerance": true
+    },
+    {
+      "image": "sample_05_PaveTrack_US.png",
+      "dashboard_corrected_count": 6,
+      "shumrose_count": 6,
+      "boxes_match_with_tolerance": true
+    },
+    {
+      "image": "sample_06_PaveTrack_US.png",
+      "dashboard_corrected_count": 1,
+      "shumrose_count": 1,
+      "boxes_match_with_tolerance": true
+    },
+    {
+      "image": "sample_07_PaveTrack_US.png",
+      "dashboard_corrected_count": 1,
+      "shumrose_count": 1,
+      "boxes_match_with_tolerance": true
+    },
+    {
+      "image": "sample_08_PaveTrack_US.png",
+      "dashboard_corrected_count": 1,
+      "shumrose_count": 1,
+      "boxes_match_with_tolerance": true
+    },
+    {
+      "image": "sample_09_PaveTrack_US.png",
+      "dashboard_corrected_count": 6,
+      "shumrose_count": 6,
+      "boxes_match_with_tolerance": true
+    },
+    {
+      "image": "sample_10_PaveTrack_US.png",
+      "dashboard_corrected_count": 32,
+      "shumrose_count": 32,
+      "boxes_match_with_tolerance": true
+    },
+    {
+      "image": "sample_11_PaveTrack_US.png",
+      "dashboard_corrected_count": 2,
+      "shumrose_count": 2,
+      "boxes_match_with_tolerance": true
+    },
+    {
+      "image": "sample_12_PaveTrack_US.png",
+      "dashboard_corrected_count": 7,
+      "shumrose_count": 7,
+      "boxes_match_with_tolerance": true
+    },
+    {
+      "image": "sample_13_PaveTrack_US.png",
+      "dashboard_corrected_count": 6,
+      "shumrose_count": 6,
+      "boxes_match_with_tolerance": true
+    },
+    {
+      "image": "sample_14_PaveTrack_US.png",
+      "dashboard_corrected_count": 5,
+      "shumrose_count": 5,
+      "boxes_match_with_tolerance": true
+    },
+    {
+      "image": "sample_15_PaveTrack_US.png",
+      "dashboard_corrected_count": 3,
+      "shumrose_count": 3,
+      "boxes_match_with_tolerance": true
+    }
+  ]
+}

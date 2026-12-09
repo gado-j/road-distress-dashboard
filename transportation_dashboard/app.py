@@ -8,21 +8,20 @@ import re
 import io
 import warnings
 import zipfile
-import base64
-import binascii
 import os
-import secrets
 from urllib.parse import urlsplit
 from uuid import UUID
 
 from PIL import Image, ImageDraw, UnidentifiedImageError
 from starlette.concurrency import run_in_threadpool
 import storage_backend as storage
+import dashboard_auth as auth
 
 from fastapi import FastAPI, File, UploadFile, HTTPException, Request
 from fastapi.responses import FileResponse, RedirectResponse, JSONResponse, Response, HTMLResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
+import asyncio
 
 BASE_DIR = Path(__file__).parent
 HAZARDS = ["Alligator Crack", "Longitudinal Crack", "Transverse Crack", "Pothole"]
@@ -40,11 +39,13 @@ async def lifespan(app):
 
 app = FastAPI(title="Road distress dashboard", version="1.2.0", lifespan=lifespan)
 app.mount("/static", StaticFiles(directory=BASE_DIR / "static"), name="static")
+_refresh_lock = asyncio.Lock()
+_recent_refresh = {}
 
 @app.middleware("http")
 async def local_development_only(request: Request, call_next):
-    # Local development stays loopback-only. An explicit public origin and shared
-    # credentials are required before the dashboard accepts network requests.
+    # Local development stays loopback-only. An explicit public origin and
+    # Supabase Auth are required before accepting network requests.
     host = request.url.hostname
     origin = request.headers.get("origin")
     local = host in {"127.0.0.1", "localhost", "::1", "testserver"} and request.client and request.client.host in {"127.0.0.1", "::1", "testclient"}
@@ -53,25 +54,80 @@ async def local_development_only(request: Request, call_next):
     if not local:
         if not expected_host or host != expected_host:
             return JSONResponse({"detail": "Public access is not configured for this host."}, status_code=403)
-        username = os.environ.get('APP_BASIC_AUTH_USER', '')
-        password = os.environ.get('APP_BASIC_AUTH_PASSWORD', '')
-        if not username or not password:
-            return JSONResponse({"detail": "Dashboard access credentials are not configured."}, status_code=503)
-        if request.url.path != '/health/live':
-            header = request.headers.get('authorization', '')
-            try:
-                scheme, token = header.split(' ', 1)
-                supplied_user, supplied_password = base64.b64decode(token, validate=True).decode('utf-8').split(':', 1)
-                valid = scheme.lower() == 'basic' and secrets.compare_digest(supplied_user, username) and secrets.compare_digest(supplied_password, password)
-            except (ValueError, UnicodeError, binascii.Error):
-                valid = False
-            if not valid:
-                return JSONResponse({"detail": "Authentication required."}, status_code=401, headers={'WWW-Authenticate': 'Basic realm="Road distress dashboard"'})
     expected_origin = f"{request.url.scheme}://{request.url.netloc}" if local else public_origin
     if origin and origin != expected_origin:
         return JSONResponse({"detail": "Cross-origin requests are not allowed."}, status_code=403)
+    if request.method not in {"GET", "HEAD", "OPTIONS"} and auth.enabled() and origin != expected_origin:
+        return JSONResponse({"detail": "Same-origin request required."}, status_code=403)
+    tokens = None
+    if auth.enabled() and request.url.path not in {'/login', '/api/auth/login', '/health/live', '/static/login.css'}:
+        try:
+            access = request.cookies.get(auth.ACCESS_COOKIE)
+            user = await auth.get_user(access) if access else None
+            if not user and request.cookies.get(auth.REFRESH_COOKIE):
+                async with _refresh_lock:
+                    old = request.cookies[auth.REFRESH_COOKIE]
+                    now = datetime.now(timezone.utc).timestamp()
+                    for key, (_, deadline) in list(_recent_refresh.items()):
+                        if deadline < now:
+                            del _recent_refresh[key]
+                    tokens = _recent_refresh.get(old, (None, 0))[0]
+                    if not tokens:
+                        tokens = await auth.refresh(old)
+                        if tokens:
+                            _recent_refresh[old] = (tokens, now + 30)
+                    user = await auth.get_user(tokens['access_token']) if tokens else None
+        except HTTPException as exc:
+            return JSONResponse({'detail': exc.detail}, status_code=exc.status_code)
+        if not user:
+            if request.url.path == '/' or request.url.path.startswith('/static/'):
+                return RedirectResponse('/login', status_code=303)
+            return JSONResponse({'detail': 'Sign in required.'}, status_code=401)
+        request.state.user = user
     response = await call_next(request)
+    if tokens:
+        auth.set_cookies(response, tokens, secure=not local)
     response.headers["Cache-Control"] = "no-store"
+    return response
+
+
+class LoginRequest(BaseModel):
+    email: str
+    password: str
+
+
+@app.get('/login', include_in_schema=False)
+def login_page():
+    if not auth.enabled():
+        return RedirectResponse('/')
+    return FileResponse(BASE_DIR / 'static' / 'login.html')
+
+
+@app.post('/api/auth/login', include_in_schema=False)
+async def login(payload: LoginRequest, request: Request):
+    if not auth.enabled():
+        raise HTTPException(404, 'Login is not enabled.')
+    if len(payload.email) > 254 or len(payload.password) > 1024:
+        raise HTTPException(400, 'Invalid credentials.')
+    tokens = await auth.sign_in(payload.email.strip(), payload.password)
+    response = JSONResponse({'status': 'signed_in'})
+    auth.set_cookies(response, tokens, secure=request.url.hostname not in {'127.0.0.1', 'localhost', 'testserver'})
+    return response
+
+
+@app.get('/api/auth/me', include_in_schema=False)
+def current_user(request: Request):
+    if not auth.enabled():
+        return {'email': None, 'auth_enabled': False}
+    return {'email': request.state.user.get('email'), 'auth_enabled': True}
+
+
+@app.post('/api/auth/logout', include_in_schema=False)
+async def logout(request: Request):
+    if auth.enabled() and request.cookies.get(auth.ACCESS_COOKIE):
+        await auth.sign_out(request.cookies[auth.ACCESS_COOKIE])
+    response = JSONResponse({'status': 'signed_out'})
+    auth.clear_cookies(response)
     return response
 
 @app.get('/health/live', include_in_schema=False)

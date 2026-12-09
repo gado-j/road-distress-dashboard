@@ -345,6 +345,13 @@ setInterval(()=>{
 window.addEventListener('beforeunload',()=>files.forEach(f=>{if(f.url)URL.revokeObjectURL(f.url);}));
 refresh();
 
+fetch('/api/auth/me').then(r=>r.json()).then(user=>{
+ if(!user.auth_enabled)return;
+ const button=document.getElementById('signOutButton');button.hidden=false;
+ if(user.email)button.title=`Signed in as ${user.email}`;
+ button.addEventListener('click',async()=>{await fetch('/api/auth/logout',{method:'POST'});window.location.assign('/login');});
+}).catch(()=>{});
+
 // Re-measure SVG labels after viewport changes without fetching records again.
 let chartResizeTimer;
 window.addEventListener('resize',()=>{clearTimeout(chartResizeTimer);chartResizeTimer=setTimeout(()=>{if(loaded&&pageName()==='overview')renderUploadChart(assets);},100);});

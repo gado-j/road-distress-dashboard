@@ -62,11 +62,12 @@ Inside `transportation_dashboard`, copy `.env.example` to `.env.local` and set y
 ```ini
 SUPABASE_URL=https://YOUR-PROJECT-REF.supabase.co
 SUPABASE_SECRET_KEY=YOUR_BACKEND_SECRET
+SUPABASE_PUBLISHABLE_KEY=YOUR_PUBLISHABLE_KEY
 SUPABASE_MEDIA_BUCKET=inspection-media
 SUPABASE_ARTIFACTS_BUCKET=analysis-artifacts
 ```
 
-Keep `.env.local` on the backend and out of Git and screenshots. See the [database notes](transportation_dashboard/supabase/README.md). The existing Supabase project requires **no new migration** for YOLO.
+Keep `.env.local` on the backend and out of Git and screenshots. See the [database notes](transportation_dashboard/supabase/README.md). The existing Supabase project requires **no new migration** for YOLO or login. To test login locally, add `APP_AUTH_ENABLED=1`, disable public sign-up in Supabase Authentication settings, and create each account under Authentication → Users. They sign in at `/login`; no password belongs in the code or `.env.local`. See [team sign-in setup](transportation_dashboard/LOGIN_SETUP.md).
 
 ## Run
 
@@ -82,7 +83,7 @@ In the dashboard folder with its environment active:
 python -m uvicorn app:app --host 127.0.0.1 --port 8010
 ```
 
-Open http://127.0.0.1:8010/. The dashboard API is at `/docs`, its storage check at `/api/health`, and the YOLO API at http://127.0.0.1:8020/docs. The model API's `/` returning Not Found is expected. Keep both servers running; stop each with Ctrl+C. If an older SegFormer server occupies port 8020, stop it before starting YOLO. Run only one dashboard worker because its analysis queue is local to the process. Keep both services bound to `127.0.0.1` until authentication is added.
+Open http://127.0.0.1:8010/. The dashboard API is at `/docs`, its storage check at `/api/health`, and the YOLO API at http://127.0.0.1:8020/docs. The model API's `/` returning Not Found is expected. Keep both servers running; stop each with Ctrl+C. If an older SegFormer server occupies port 8020, stop it before starting YOLO. Run only one dashboard worker because its analysis queue is local to the process. Keep both local services bound to `127.0.0.1`.
 
 ## Use and interpretation
 
@@ -99,9 +100,9 @@ YOLO uses a 960-pixel inference size, confidence threshold 0.10 and NMS IoU 0.50
 | 4 | Clay-patched crack |
 | 5 | Manhole |
 
-The current checkpoint's **Crack** class has no longitudinal/transverse direction or severity. The model service reads class names from the loaded checkpoint and saves the class map with each new run; the cracking chart displays those saved labels rather than a fixed TxDOT list. Older saved runs without a full class map can still contribute their recorded labels. Bounding-box confidence is not road risk or crack severity. A completed run with zero detections does not establish healthy pavement. The supplied experimental inverse-box score is **not a validated PCI score** and is not used as road condition in the dashboard. Expert review and authenticated public hosting remain future work.
+The current checkpoint's **Crack** class has no longitudinal/transverse direction or severity. The model service reads class names from the loaded checkpoint and saves the class map with each new run; the cracking chart displays those saved labels rather than a fixed TxDOT list. Older saved runs without a full class map can still contribute their recorded labels. Bounding-box confidence is not road risk or crack severity. A completed run with zero detections does not establish healthy pavement. The supplied experimental inverse-box score is **not a validated PCI score** and is not used as road condition in the dashboard. Expert review and public hosting remain future work; local team login is available.
 
-The team reported validation precision **58.32%**, recall **72.67%**, mAP@50 **63.45%**, and mAP@50:95 **50.21%**. These are reported values from the supplied package; the ZIP lacks the full evaluation data and script needed to reproduce them independently. See [model notes](YOLO11s_Pavement/README.md).
+The team reported validation precision **58.32%**, recall **72.67%**, mAP@50 **63.45%**, and mAP@50:95 **50.21%**. These are reported values from the supplied package; the ZIP lacks the full evaluation data and script needed to reproduce them independently. See [model notes](YOLO11s_Pavement/README.md). The corrected API's predictions match Shumrose's raw output on 15 shared PaveTrack images; see the [comparison](validation/shumrose_comparison_2026-12-08/README.md). Formal test metrics and a 20-image manual review remain separate validation tasks.
 
 ## Tests
 
