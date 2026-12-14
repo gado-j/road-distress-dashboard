@@ -252,11 +252,12 @@ function openDetails(id,focusTarget,keepView=false){
   const identified=(r.classes||[]).filter(item=>item.label!=='Background');
   if(r.task_type==='detection'){
    results=`<p>${escapeHtml(r.model_name)} · ${escapeHtml(r.device||'CPU')} · ${Number(r.prediction_seconds).toFixed(3)} seconds for prediction</p>`;
-   results+=identified.length?identified.map(item=>`<div class="result-line"><strong>${escapeHtml(item.label)}</strong><span>${item.detection_count} ${item.detection_count===1?'box':'boxes'}</span></div>`).join(''):'<p>No detections above the 10% confidence threshold. This does not establish that the road is distress-free.</p>';
-   results+=`<p>Boxes are model detections. Confidence is the model's detection score, not severity or overall road risk. This model does not distinguish longitudinal from transverse cracks.</p>`;
+   const threshold=Number(r.display_confidence_threshold??r.confidence_threshold??0.10);
+   results+=identified.length?identified.map(item=>`<div class="result-line"><strong>${escapeHtml(item.label)}</strong><span>${item.detection_count} ${item.detection_count===1?'box':'boxes'}</span></div>`).join(''):`<p>No detections above the ${(threshold*100).toFixed(0)}% display threshold. This does not establish that the road is distress-free.</p>`;
+   results+=`<p>Boxes are model detections. ${r.model_name==='Pavement WBF Ensemble'?'Combined confidence is the weighted boxes fusion score.':'Confidence is the model detection score.'} Neither is severity or overall road risk.${r.model_name==='YOLO11s Pavement'?' This model does not distinguish longitudinal from transverse cracks.':''}</p>`;
    if((r.detections||[]).length){
     results+=`<p><a class="text-link" target="_blank" rel="noopener" href="/api/analysis/${a.analysis_run_id}/detections-preview">Open image with detection boxes ↗</a></p><img src="/api/analysis/${a.analysis_run_id}/detections-preview" alt="Saved YOLO detections outlined on the road image" style="width:100%;border-radius:8px">`;
-    results+=r.detections.map(item=>`<div class="result-line"><span>${escapeHtml(item.label)}</span><strong>${(item.confidence*100).toFixed(1)}% confidence</strong></div>`).join('');
+    results+=r.detections.map(item=>`<div class="result-line"><span>${escapeHtml(item.label)} · box ${item.xyxy.map(v=>Number(v).toFixed(0)).join(', ')}</span><strong>${(item.confidence*100).toFixed(1)}% ${r.model_name==='Pavement WBF Ensemble'?'combined score':'confidence'}</strong></div>`).join('');
    }
   }else{
    results=`<p>${escapeHtml(r.model_name||'Attain SegFormer-B0')} · ${escapeHtml(r.device||'unknown')} · ${Number(r.prediction_seconds).toFixed(3)} seconds for prediction</p>`;

@@ -1,5 +1,13 @@
 # Restricted hosting plan
 
+## Oracle Cloud status (December 14, 2026)
+
+An Oracle Cloud Always Free trial account, VCN with internet connectivity, public subnet, and a proposed Ubuntu 24.04 `VM.Standard.A1.Flex` instance (2 OCPUs, 12 GB RAM) were configured. **No instance was created:** Oracle returned `Out of capacity for shape VM.Standard.A1.Flex in availability domain AD-1` when Create was submitted. Hosting, SSH access, public HTTPS, and the complete four-model ensemble have not been tested on Oracle. Do not advertise a live hosted URL yet.
+
+When A1 capacity is available, finish the instance creation with a public IPv4 address and a saved private SSH key. The default boot volume counts toward Oracle's Always Free storage allowance; review the account's actual usage before provisioning more storage. Install the four model checkpoints separately from Git, then configure the two local services, private Supabase backend credentials, HTTPS reverse proxy, and login. Keep the model API reachable only from the VM, run one dashboard worker, and verify upload → saved detections → report and unauthenticated access rejection before sharing a link. The [local README](README.md) and [ensemble setup](YOLO11s_Pavement/ENSEMBLE_SETUP.md) supply the run commands and checkpoint layout; public deployment requires additional configuration.
+
+Oracle account registration required a payment card for identity verification. The card used for the initial sign-up is personal; the team should move the deployment to an institution-controlled account and billing identity before treating this as a maintained service. Do not share the Oracle account password, the dashboard Supabase secret, or SSH private keys by email or in this repository.
+
 The application is currently run locally. Do not expose either service by changing the local `127.0.0.1` startup commands to `0.0.0.0` on a personal computer. The dashboard holds a Supabase backend secret, and the model endpoint does not have its own login.
 
 ## Render Free feasibility check (December 8, 2026)

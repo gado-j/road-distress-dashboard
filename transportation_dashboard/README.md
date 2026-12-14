@@ -4,6 +4,11 @@ See the [repository README](../README.md) for complete installation and startup
 instructions. Start this backend in its own environment on port 8010, alongside
 the model API on port 8020.
 
+To use Dr. Shuvo's four-model WBF API, run `ensemble_api:app` from
+`YOLO11s_Pavement` on port 8020 and set `ROAD_MODEL_NAME=Pavement WBF Ensemble`
+in this dashboard's ignored `.env.local`. See
+[ensemble setup](../YOLO11s_Pavement/ENSEMBLE_SETUP.md). Restart both services.
+
 New image uploads are saved to private Supabase Storage and analyzed automatically.
 Saved predictions populate recent inspections and charts. Failed analyses retain
 the original and can be retried. The model's accuracy is not validated by a

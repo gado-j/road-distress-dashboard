@@ -3,3 +3,4 @@ fastapi
 uvicorn
 python-multipart
 pillow
+ensemble-boxes==1.0.9

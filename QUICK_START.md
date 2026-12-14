@@ -2,15 +2,15 @@
 
 Open the main project folder in VS Code, then open two terminals. These commands assume each terminal starts in that folder. Complete the [first-time setup](README.md) if either `.venv` is missing.
 
-## Terminal 1: YOLO model API
+## Terminal 1: four-model ensemble API
 
 ```bash
 cd YOLO11s_Pavement
 source .venv/bin/activate
-python -m uvicorn api:app --host 127.0.0.1 --port 8020
+python -m uvicorn ensemble_api:app --host 127.0.0.1 --port 8020
 ```
 
-The supplied checkpoint belongs at `YOLO11s_Pavement/weights/best.pt`. Wait for **Application startup complete**. If an older SegFormer server already uses port 8020, stop it with Ctrl+C first. Use only one model server at a time.
+The four supplied checkpoints belong in `YOLO11s_Pavement/weights/ensemble/`; see [ensemble setup](YOLO11s_Pavement/ENSEMBLE_SETUP.md). Wait for **Application startup complete**. The dashboard's ignored `.env.local` must contain `ROAD_MODEL_NAME=Pavement WBF Ensemble`. If an older model server uses port 8020, stop it with Ctrl+C first. Use only one model server at a time.
 
 ## Terminal 2: dashboard
 
@@ -28,7 +28,7 @@ If you start inside `transportation_dashboard`, use `cd ../YOLO11s_Pavement` to 
 
 1. Select **Upload images**, choose up to 10 JPEG/PNG/WebP files or one ZIP containing up to 50 candidate images, and click **Upload & analyze**. ZIP uploads skip text files, metadata, and invalid image entries; the response reports how many were skipped.
 2. Open **Overview → Recent inspections**. The dashboard saves the original and queues analysis automatically.
-3. Wait for **Completed**, then open the image. Details show YOLO labels, detection counts, per-box confidence, and an image with saved boxes drawn over the original.
+3. Wait for **Completed**, then open the image. Details show fused class labels, detection counts, per-box combined score and coordinates, and an image with saved boxes drawn over the original.
 4. A failed run keeps the original. Fix the cause and click **Retry analysis**. Older records can be analyzed again with YOLO from their details.
 
 ## Export analyzed results
@@ -44,22 +44,22 @@ Browser upload
   → dashboard :8010 saves original in private Supabase Storage
   → dashboard saves queued analysis run in Supabase Postgres
   → one background worker sends original bytes to YOLO API :8020
-  → YOLO detects boxes at 960-pixel inference size, with confidence 0.10 and NMS IoU 0.50
-  → API returns labels, confidence, boxes in original-image pixel coordinates
+  → four YOLO models detect boxes at size 640; weighted boxes fusion combines them
+  → API returns labels, combined scores, and boxes in original-image pixel coordinates
   → dashboard saves each detection and completes the run
   → Recent inspections, image details, and crack chart update
 ```
 
-The four TxDOT crack patterns remain separate from YOLO's broader **Crack**, **Patched crack**, and **Clay-patched crack** labels. YOLO does not classify severity or longitudinal/transverse direction. The ZIP's experimental index is not a validated PCI score and is not shown as road condition.
+The ensemble reports Alligator crack, Longitudinal crack, Transverse crack, and Pothole. It does not classify severity. The combined score is not a condition score or PCI. The older six-class YOLO service remains available through `api:app` if you remove `ROAD_MODEL_NAME` from `.env.local`.
 
-The older SegFormer model remains in the project for historical results. The new YOLO API is the model used for new uploads and reanalysis.
+Older SegFormer and single-model YOLO results remain readable. New uploads use whichever model API is running on port 8020 and named in `.env.local`.
 
 ## If something fails
 
 | Symptom | Check |
 |---|---|
 | Dashboard cannot open | Terminal 2 is listening on 8010. |
-| Analysis fails or model cannot be reached | Terminal 1 is running `api:app` from `YOLO11s_Pavement` on 8020; then click Retry. |
+| Analysis fails or model cannot be reached | Terminal 1 is running `ensemble_api:app` from `YOLO11s_Pavement` on 8020, and `.env.local` names the ensemble; then click Retry. |
 | Database unavailable | Check the dashboard's ignored `.env.local`, internet connection, and http://127.0.0.1:8010/api/health. Do not share the secret key. |
 | Address already in use | Stop the older server in its terminal before starting another on that port. |
 | Model says Not Found at `/` | Expected. Open http://127.0.0.1:8020/docs. |

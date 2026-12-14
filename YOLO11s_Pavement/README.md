@@ -1,5 +1,7 @@
 # YOLO11s pavement detector
 
+For Dr. Shuvo's newer four-checkpoint detector, see [ENSEMBLE_SETUP.md](ENSEMBLE_SETUP.md).
+
 This folder hosts the supplied YOLO11s detection checkpoint for the local road distress dashboard. The checkpoint belongs at `weights/best.pt` and is excluded from the public source repository. The original `predict_and_score_together.py` is retained for research reference; the dashboard runs `api.py` so the model loads once and handles one image per request.
 
 ## Setup and run

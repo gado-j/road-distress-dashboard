@@ -429,7 +429,7 @@ def detections_preview(run_id: UUID):
         if not rows or rows[0]['status'] != 'completed':
             raise HTTPException(404, 'Completed analysis not found')
         result = rows[0].get('raw_output') or {}
-        if result.get('task_type') != 'detection' or result.get('model_name') != 'YOLO11s Pavement':
+        if result.get('task_type') != 'detection' or result.get('model_name') not in ('YOLO11s Pavement', 'Pavement WBF Ensemble'):
             raise HTTPException(404, 'Detection preview not found')
         record = storage.media_record(rows[0]['media_id'])
         if not record or record['upload_status'] != 'ready':

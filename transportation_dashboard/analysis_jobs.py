@@ -8,6 +8,7 @@ from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timezone
 import logging
 import math
+import os
 import threading
 
 import httpx
@@ -15,6 +16,17 @@ import storage_backend as storage
 from test_model_connection import request_analysis_bytes
 
 MODEL_NAME = 'YOLO11s Pavement'
+ENSEMBLE_NAME = 'Pavement WBF Ensemble'
+ACTIVE_MODEL_NAME = os.environ.get('ROAD_MODEL_NAME', MODEL_NAME)
+if ACTIVE_MODEL_NAME not in (MODEL_NAME, ENSEMBLE_NAME):
+    raise RuntimeError('ROAD_MODEL_NAME must select a supported model API')
+ENSEMBLE_CLASSES = ['Alligator crack', 'Longitudinal crack', 'Transverse crack', 'Pothole']
+ENSEMBLE_WEIGHTS = [0.2438255995, 0.2435883816, 0.2534991138, 0.2590869051]
+SETTINGS = ({'input_size': 640, 'confidence_threshold': 0.001,
+             'nms_iou_threshold': 0.70, 'wbf_iou_threshold': 0.55,
+             'display_confidence_threshold': 0.25, 'max_detections': 300}
+            if ACTIVE_MODEL_NAME == ENSEMBLE_NAME else
+            {'input_size': 960, 'confidence_threshold': 0.10, 'nms_iou_threshold': 0.50})
 ENGINE = 'http-yolo-v2'
 OLDER_ENGINE = 'http-auto-v1'
 _lock = threading.RLock()
@@ -52,10 +64,9 @@ def enqueue(record):
             if old.get('preprocessing', {}).get('engine') in (ENGINE, OLDER_ENGINE):
                 c.table('analysis_runs').update({'status': 'failed', 'error_message': 'Analysis was interrupted. A new attempt has been queued.', 'completed_at': now()}).eq('id', old['id']).execute()
         run = c.table('analysis_runs').insert({
-            'media_id': record['id'], 'model_name': MODEL_NAME,
+            'media_id': record['id'], 'model_name': ACTIVE_MODEL_NAME,
             'model_version': 'pending-model-api', 'task_type': 'detection',
-            'status': 'queued', 'preprocessing': {'engine': ENGINE, 'input_size': 960,
-                'confidence_threshold': 0.10, 'nms_iou_threshold': 0.50,
+            'status': 'queued', 'preprocessing': {'engine': ENGINE, **SETTINGS,
                 'max_original_pixels': 4_000_000}
         }).execute().data[0]
         try:
@@ -68,14 +79,20 @@ def enqueue(record):
 
 def normalize_result(response, record):
     """Validate YOLO detections, geometry and class totals before saving."""
-    if response.get('status') != 'completed' or response.get('model_name') != MODEL_NAME or response.get('task_type') != 'detection':
+    if response.get('status') != 'completed' or response.get('model_name') != ACTIVE_MODEL_NAME or response.get('task_type') != 'detection':
         raise ValueError('Unexpected model status/name/task')
     width, height = response.get('image_width'), response.get('image_height')
     if (width, height) != (record['width'], record['height']):
         raise ValueError('Model output dimensions do not match original')
-    if (response.get('input_size'), response.get('confidence_threshold'), response.get('nms_iou_threshold')) != (960, 0.10, 0.50):
+    if any(response.get(key) != value for key, value in SETTINGS.items()):
         raise ValueError('Unexpected inference settings')
     detections, classes, class_names = response.get('detections'), response.get('classes'), response.get('class_names')
+    if ACTIVE_MODEL_NAME == ENSEMBLE_NAME:
+        if class_names != ENSEMBLE_CLASSES or response.get('model_weights') != ENSEMBLE_WEIGHTS or response.get('wbf_conf_type') != 'avg':
+            raise ValueError('Unexpected ensemble class mapping or fusion settings')
+        versions = response.get('model_versions')
+        if not isinstance(versions, list) or len(versions) != 4 or any(not isinstance(v, str) or len(v) != 64 or any(c not in '0123456789abcdef' for c in v) for v in versions):
+            raise ValueError('Ensemble checkpoint fingerprints missing')
     if (not isinstance(detections, list) or not isinstance(classes, list)
             or not isinstance(class_names, list) or not class_names or len(class_names) > 1000
             or any(not isinstance(name, str) or not name.strip() or len(name) > 120 for name in class_names)
@@ -90,6 +107,8 @@ def normalize_result(response, record):
             raise ValueError('Unexpected detection class')
         if type(confidence) not in (int, float) or not math.isfinite(confidence) or not 0 <= confidence <= 1:
             raise ValueError('Invalid confidence')
+        if ACTIVE_MODEL_NAME == ENSEMBLE_NAME and confidence < 0.25:
+            raise ValueError('Ensemble detection below display threshold')
         if (not isinstance(box, list) or len(box) != 4 or any(type(v) not in (int, float) or not math.isfinite(v) for v in box)
                 or not (0 <= box[0] < box[2] <= width and 0 <= box[1] < box[3] <= height)):
             raise ValueError('Invalid bounding box')
@@ -112,11 +131,12 @@ def normalize_result(response, record):
     seconds = response.get('prediction_seconds')
     if type(seconds) not in (int,float) or not math.isfinite(seconds) or seconds < 0:
         raise ValueError('Prediction timing missing')
-    return {'model_name': MODEL_NAME, 'model_version': version, 'task_type': 'detection',
+    return {'model_name': ACTIVE_MODEL_NAME, 'model_version': version, 'task_type': 'detection',
             'class_names': class_names, 'classes': classes, 'detections': detections, 'width': width, 'height': height,
             'prediction_seconds': seconds, 'device': response.get('device','unknown'),
-            'input_size': 960, 'confidence_threshold': 0.10,
-            'nms_iou_threshold': 0.50, 'artifacts_available': False}
+            **SETTINGS, 'model_versions': response.get('model_versions'),
+            'model_weights': response.get('model_weights'),
+            'wbf_conf_type': response.get('wbf_conf_type'), 'artifacts_available': False}
 
 
 def _process(record, run_id):
