@@ -22,6 +22,10 @@
 /transportation_dashboard/dataset/
 # Weights, downloaded datasets and generated inference files are separate assets
 *.pt
+!/YOLO11s_Pavement/weights/ensemble/yolo11s.pt
+!/YOLO11s_Pavement/weights/ensemble/yolo26n.pt
+!/YOLO11s_Pavement/weights/ensemble/yolo26s.pt
+!/YOLO11s_Pavement/weights/ensemble/yolo26m.pt
 *.pth
 *.onnx
 *.safetensors

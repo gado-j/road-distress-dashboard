@@ -6,7 +6,7 @@ A FastAPI application for uploading road images, detecting pavement distress, an
 
 Already configured? Use the [short daily run guide](QUICK_START.md).
 
-**Before you begin:** a clone alone cannot run inference. The four trained checkpoint files are not included in GitHub. The dashboard also needs a Supabase project for its database and private image storage. Obtain the checkpoint files from the project team and either create your own Supabase project or get authorized access to an existing one. No account password or secret key is distributed with this repository.
+**Before you begin:** the four approved ensemble checkpoints are included in this repository. The dashboard also needs a Supabase project for its database and private image storage. Create your own Supabase project or get authorized access to an existing one. No account password or secret key is distributed with this repository.
 
 ## Current workflow
 
@@ -21,7 +21,7 @@ Features include searchable inspections, original-image previews, a saved detect
 
 - Python 3.12, Git, and internet access for package installation and Supabase. The current environment was tested on macOS with Python 3.12.16. Linux and Windows users should install from `requirements.txt` as described below; those platforms have not been verified with this exact environment.
 - A Supabase project with the [seven application tables](transportation_dashboard/supabase/schema.sql) and two private Storage buckets.
-- Four supplied checkpoints at `YOLO11s_Pavement/weights/ensemble/yolo11s.pt`, `yolo26n.pt`, `yolo26s.pt`, and `yolo26m.pt`. Weights are **not in this repository**; obtain them from the project team. The model API checks the four-class mapping at startup.
+- Four supplied checkpoints at `YOLO11s_Pavement/weights/ensemble/yolo11s.pt`, `yolo26n.pt`, `yolo26s.pt`, and `yolo26m.pt`. They are included in the clone. The model API checks the four-class mapping at startup.
 - Two terminals: one for the model API on `127.0.0.1:8020`, one for the dashboard on `127.0.0.1:8010`. Both run in separate Python environments.
 
 ## First-time setup
@@ -43,7 +43,7 @@ python -m pip install --upgrade pip
 python -m pip install -r requirements.txt
 ```
 
-The model requirements include `ensemble-boxes`. Create `weights/ensemble/` and place the four compatible checkpoint files there with the exact names above. Verify their SHA-256 hashes against [ensemble setup](YOLO11s_Pavement/ENSEMBLE_SETUP.md). The model lockfile records an earlier macOS environment and does not include the newer ensemble dependency. On Windows PowerShell, use `py -3.12 -m venv .venv`, `.\.venv\Scripts\Activate.ps1`, then the two `python -m pip` commands above.
+The model requirements include `ensemble-boxes`. The four checkpoint files are already in `weights/ensemble/` after cloning. Verify their SHA-256 hashes against [ensemble setup](YOLO11s_Pavement/ENSEMBLE_SETUP.md) if you need to confirm the model version. The model lockfile records an earlier macOS environment and does not include the newer ensemble dependency. On Windows PowerShell, use `py -3.12 -m venv .venv`, `.\.venv\Scripts\Activate.ps1`, then the two `python -m pip` commands above.
 
 Open a **second terminal at the repository root** and create the dashboard environment. On macOS/Linux:
 
@@ -102,7 +102,7 @@ On Windows, activate each folder's environment with `.\.venv\Scripts\Activate.ps
 
 | What you see | Check |
 | --- | --- |
-| Model startup says checkpoints are missing | Put all four `.pt` files in `YOLO11s_Pavement/weights/ensemble/` with the filenames in [ensemble setup](YOLO11s_Pavement/ENSEMBLE_SETUP.md). |
+| Model startup says checkpoints are missing | Confirm the clone completed and all four `.pt` files are present in `YOLO11s_Pavement/weights/ensemble/`. |
 | Model startup says class mapping is unexpected | The files are from a different training run; check their hashes and obtain the four matching checkpoints. |
 | `No module named ensemble_boxes` | Activate the **model** environment and run `python -m pip install -r requirements.txt` there. |
 | Dashboard says backend Supabase configuration is missing | Fill in `transportation_dashboard/.env.local`; do not enter the backend key in browser code. |
@@ -135,9 +135,9 @@ With both servers running, verify the model at `http://127.0.0.1:8020/health` an
 
 ## Repository contents
 
-- `YOLO11s_Pavement/`: ensemble and earlier YOLO APIs, dependency files, original scoring script and recorded metric notes. Checkpoints and sample photos are local only.
+- `YOLO11s_Pavement/`: ensemble and earlier YOLO APIs, dependency files, original scoring script, recorded metric notes, and the four approved ensemble checkpoints. Sample photos and the older single-model checkpoint are local only.
 - `transportation_dashboard/`: FastAPI backend, interface, schema and tests.
 - `Attain_SegFormer_Portable/`: older segmentation model code for historical results and separate research use. Its checkpoint is also local only.
 - `QUICK_START.md`: daily run commands and workflow.
 
-Credentials, Python environments, datasets, original research documents, generated outputs, and model weights are excluded from Git. A software license and public model-weight distribution location have not yet been selected by the team; source availability does not imply permission to redistribute third-party data or checkpoints.
+Credentials, Python environments, datasets, original research documents, generated outputs, and unapproved model weights are excluded from Git. The four approved ensemble checkpoints are included. A software license has not yet been selected by the team; this repository does not grant redistribution rights for third-party data or other checkpoints.

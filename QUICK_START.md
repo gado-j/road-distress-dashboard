@@ -10,7 +10,7 @@ source .venv/bin/activate
 python -m uvicorn ensemble_api:app --host 127.0.0.1 --port 8020
 ```
 
-The four supplied checkpoints belong in `YOLO11s_Pavement/weights/ensemble/`; see [ensemble setup](YOLO11s_Pavement/ENSEMBLE_SETUP.md). Wait for **Application startup complete**. The dashboard's ignored `.env.local` must contain `ROAD_MODEL_NAME=Pavement WBF Ensemble`. If an older model server uses port 8020, stop it with Ctrl+C first. Use only one model server at a time.
+The four approved checkpoints are included in `YOLO11s_Pavement/weights/ensemble/`; see [ensemble setup](YOLO11s_Pavement/ENSEMBLE_SETUP.md). Wait for **Application startup complete**. The dashboard's ignored `.env.local` must contain `ROAD_MODEL_NAME=Pavement WBF Ensemble`. If an older model server uses port 8020, stop it with Ctrl+C first. Use only one model server at a time.
 
 ## Terminal 2: dashboard
 

@@ -6,7 +6,7 @@ new four-class output directly with the earlier six-class PaveTrack test metrics
 
 ## Checkpoints
 
-Place the supplied files under `weights/ensemble/` using these names and order:
+The four approved files are included under `weights/ensemble/` with these names and order:
 
 | Filename | Classifier | SHA-256 of locally received file |
 | --- | --- | --- |
@@ -16,8 +16,7 @@ Place the supplied files under `weights/ensemble/` using these names and order:
 | `yolo26m.pt` | YOLO26m | `d045d24ddd4725d61e700c5d42064faa01ef434aa176c38f87c93e25899c4418` |
 
 The original YOLO11s file was named `yollo11s_best.pt` in the received folder.
-These weight files are ignored by Git and must be transferred separately when
-deploying. The service verifies all four checkpoints have class IDs 0–3:
+The service verifies all four checkpoints have class IDs 0–3:
 Alligator crack, Longitudinal crack, Transverse crack, Pothole.
 
 ## Run locally
