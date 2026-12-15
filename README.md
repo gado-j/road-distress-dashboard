@@ -1,12 +1,12 @@
 # Road Distress Dashboard
 
-A FastAPI application for uploading road images, detecting pavement distress, and reviewing saved results. The responsive dashboard works on laptops and phones. This repository distributes source code; it is not yet a hosted service.
+A FastAPI application for uploading road images, detecting pavement distress, and reviewing saved results. The dashboard and model API run locally on your computer. This repository distributes source code; it is not a hosted service.
 
 **Current model:** The dashboard uses the four-checkpoint YOLO11s/YOLO26n/YOLO26s/YOLO26m weighted boxes fusion service. It detects alligator crack, longitudinal crack, transverse crack, and pothole. The earlier six-class YOLO11s and SegFormer services remain in the repository for prior results and research. See [ensemble setup](YOLO11s_Pavement/ENSEMBLE_SETUP.md) for checkpoint names, hashes, and inference settings.
 
 Already configured? Use the [short daily run guide](QUICK_START.md).
 
-The upload page now checks model readiness before upload. For a restricted hosted demonstration, see the [deployment plan](DEPLOYMENT.md); local development remains the default.
+**Before you begin:** a clone alone cannot run inference. The four trained checkpoint files are not included in GitHub. The dashboard also needs a Supabase project for its database and private image storage. Obtain the checkpoint files from the project team and either create your own Supabase project or get authorized access to an existing one. No account password or secret key is distributed with this repository.
 
 ## Current workflow
 
@@ -19,7 +19,7 @@ Features include searchable inspections, original-image previews, a saved detect
 
 ## Requirements
 
-- Python 3.12, Git and internet access for dependencies and Supabase. The current environments were tested on macOS. The ensemble runs on CPU, including on an ARM-based host, but dependency installation and memory use must be checked there.
+- Python 3.12, Git, and internet access for package installation and Supabase. The current environment was tested on macOS with Python 3.12.16. Linux and Windows users should install from `requirements.txt` as described below; those platforms have not been verified with this exact environment.
 - A Supabase project with the [seven application tables](transportation_dashboard/supabase/schema.sql) and two private Storage buckets.
 - Four supplied checkpoints at `YOLO11s_Pavement/weights/ensemble/yolo11s.pt`, `yolo26n.pt`, `yolo26s.pt`, and `yolo26m.pt`. Weights are **not in this repository**; obtain them from the project team. The model API checks the four-class mapping at startup.
 - Two terminals: one for the model API on `127.0.0.1:8020`, one for the dashboard on `127.0.0.1:8010`. Both run in separate Python environments.
@@ -33,33 +33,42 @@ git clone https://github.com/gado-j/road-distress-dashboard.git
 cd road-distress-dashboard
 ```
 
-Create the model environment from the repository root:
+Create the model environment from the repository root. On macOS/Linux:
 
 ```bash
 cd YOLO11s_Pavement
 python3.12 -m venv .venv
 source .venv/bin/activate
+python -m pip install --upgrade pip
 python -m pip install -r requirements.txt
 ```
 
-The model requirements include `ensemble-boxes`. Place the four compatible checkpoint files in `weights/ensemble/` with the exact names above. Verify their SHA-256 hashes against [ensemble setup](YOLO11s_Pavement/ENSEMBLE_SETUP.md). The model lockfile records an earlier tested macOS environment and may not include the ensemble dependency. On Windows PowerShell, create the environment with `py -3.12 -m venv .venv` and activate with `.\.venv\Scripts\Activate.ps1`.
+The model requirements include `ensemble-boxes`. Create `weights/ensemble/` and place the four compatible checkpoint files there with the exact names above. Verify their SHA-256 hashes against [ensemble setup](YOLO11s_Pavement/ENSEMBLE_SETUP.md). The model lockfile records an earlier macOS environment and does not include the newer ensemble dependency. On Windows PowerShell, use `py -3.12 -m venv .venv`, `.\.venv\Scripts\Activate.ps1`, then the two `python -m pip` commands above.
 
-Create the dashboard environment in a second terminal:
+Open a **second terminal at the repository root** and create the dashboard environment. On macOS/Linux:
 
 ```bash
 cd transportation_dashboard
 python3.12 -m venv .venv
 source .venv/bin/activate
-python -m pip install -r requirements-lock.txt
+python -m pip install --upgrade pip
+python -m pip install -r requirements.txt
 ```
 
-Model packages belong in the YOLO environment; the dashboard environment only needs its own lockfile.
+On Windows PowerShell, use `py -3.12 -m venv .venv`, `.\.venv\Scripts\Activate.ps1`, then the two `python -m pip` commands above. Do not install both services into the same environment. `requirements-lock.txt` records the tested macOS dashboard environment for reproducibility; use `requirements.txt` for a first install on a different operating system.
 
 ### Supabase setup
 
-For a **new, empty** Supabase project, run [`transportation_dashboard/supabase/schema.sql`](transportation_dashboard/supabase/schema.sql) once in the SQL editor. Do not rerun it in an existing configured database. Create two **private** buckets named `inspection-media` and `analysis-artifacts`. The existing team's project is already configured; a teammate who has access to that project should use its own backend credentials rather than rerun the schema.
+For a **new, empty** Supabase project:
 
-Inside `transportation_dashboard`, copy `.env.example` to `.env.local` with `cp .env.example .env.local`, then set your own project URL and backend secret:
+1. Create a project in the [Supabase dashboard](https://supabase.com/dashboard), then open **SQL Editor** and run [`transportation_dashboard/supabase/schema.sql`](transportation_dashboard/supabase/schema.sql) once. Do not rerun it in an existing configured database.
+2. In **Storage**, create two buckets named `inspection-media` and `analysis-artifacts`. Leave both **private**. Set the file limit to at least 25 MB so the app's 20 MiB maximum image can fit.
+3. Run [`transportation_dashboard/supabase/verify.sql`](transportation_dashboard/supabase/verify.sql) in SQL Editor. It checks the seven tables and private buckets.
+4. In the project's API key settings, copy the **Project URL**, backend **secret key** (or legacy `service_role` key if that is what the project provides), and **publishable key**. The backend key is server-only. [Supabase API key guide](https://supabase.com/docs/guides/getting-started/api-keys).
+
+The existing team's Supabase project is already configured; an authorized teammate can use it without rerunning the schema. Each installation should keep its own `.env.local`.
+
+Inside `transportation_dashboard`, copy `.env.example` to `.env.local` with `cp .env.example .env.local` on macOS/Linux or `Copy-Item .env.example .env.local` in PowerShell, then set your own project URL and backend secret:
 
 ```ini
 SUPABASE_URL=https://YOUR-PROJECT-REF.supabase.co
@@ -71,23 +80,35 @@ MODEL_API_URL=http://127.0.0.1:8020
 ROAD_MODEL_NAME=Pavement WBF Ensemble
 ```
 
-Keep `.env.local` on the backend and out of Git and screenshots. See the [database notes](transportation_dashboard/supabase/README.md). The existing Supabase project requires **no new migration** for YOLO or login. For login, set `SUPABASE_PUBLISHABLE_KEY` and `APP_AUTH_ENABLED=1`, disable public sign-up in Supabase Authentication settings, and create each account under Authentication → Users. They sign in at `/login`; no password belongs in the code or `.env.local`. See [team sign-in setup](transportation_dashboard/LOGIN_SETUP.md).
+Keep `.env.local` on the backend and out of Git and screenshots. See the [database notes](transportation_dashboard/supabase/README.md). Login is optional for a loopback-only local run. If you enable it, add `APP_AUTH_ENABLED=1` to `.env.local`, disable public sign-up in Supabase Authentication settings, and create a user under Authentication → Users before opening the app. That user signs in at `/login`. Do not set `APP_PUBLIC_ORIGIN` for local use. See [team sign-in setup](transportation_dashboard/LOGIN_SETUP.md).
 
 ## Run
 
-In the YOLO folder with its environment active:
+In terminal 1, from `YOLO11s_Pavement` with its environment active:
 
 ```bash
 python -m uvicorn ensemble_api:app --host 127.0.0.1 --port 8020
 ```
 
-In the dashboard folder with its environment active:
+In terminal 2, from `transportation_dashboard` with its environment active:
 
 ```bash
 python -m uvicorn app:app --host 127.0.0.1 --port 8010
 ```
 
-Wait for both terminals to say `Application startup complete`. Check http://127.0.0.1:8020/health for four loaded model hashes and http://127.0.0.1:8010/api/health for database/storage health. Open http://127.0.0.1:8010/; when login is enabled, sign in with a Supabase Auth account. The dashboard API is at `/docs`, and the model API at http://127.0.0.1:8020/docs. The model API's `/` returning Not Found is expected. Keep both servers running; stop each with Ctrl+C. If an older model server occupies port 8020, stop it first. Run only one dashboard worker because its analysis queue is local to the process. Keep both local services bound to `127.0.0.1`.
+On Windows, activate each folder's environment with `.\.venv\Scripts\Activate.ps1` in its own PowerShell terminal before running the same `python -m uvicorn` commands. Wait for both terminals to say `Application startup complete`; the ensemble may take longer while loading four checkpoints. Check http://127.0.0.1:8020/health for four loaded model hashes and http://127.0.0.1:8010/api/health for database/storage health. Open http://127.0.0.1:8010/; when login is enabled, sign in with a Supabase Auth account. The dashboard API is at `/docs`, and the model API at http://127.0.0.1:8020/docs. The model API's `/` returning Not Found is expected. Keep both servers running; stop each with Ctrl+C. If an older model server occupies port 8020, stop it first. Run only one dashboard worker because its analysis queue is local to the process. Keep both local services bound to `127.0.0.1`.
+
+### Common startup problems
+
+| What you see | Check |
+| --- | --- |
+| Model startup says checkpoints are missing | Put all four `.pt` files in `YOLO11s_Pavement/weights/ensemble/` with the filenames in [ensemble setup](YOLO11s_Pavement/ENSEMBLE_SETUP.md). |
+| Model startup says class mapping is unexpected | The files are from a different training run; check their hashes and obtain the four matching checkpoints. |
+| `No module named ensemble_boxes` | Activate the **model** environment and run `python -m pip install -r requirements.txt` there. |
+| Dashboard says backend Supabase configuration is missing | Fill in `transportation_dashboard/.env.local`; do not enter the backend key in browser code. |
+| Dashboard storage check fails | Confirm the project URL, backend key, seven tables, and both private bucket names. |
+| Analysis fails while upload succeeds | Check the model terminal and `http://127.0.0.1:8020/health`, then use **Retry analysis**. |
+| Address already in use | Stop the earlier server using that port before restarting. |
 
 ## Use and interpretation
 
